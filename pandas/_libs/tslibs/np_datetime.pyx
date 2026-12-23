@@ -339,8 +339,10 @@ cdef void pydatetime_to_dtstruct(datetime dt, npy_datetimestruct *dts) noexcept:
     if PyDateTime_CheckExact(dt):
         dts.year = PyDateTime_GET_YEAR(dt)
     else:
-        # We use dt.year instead of PyDateTime_GET_YEAR because with Timestamp
-        #  we override year such that PyDateTime_GET_YEAR is incorrect.
+        # NB: `dt.year` on a `datetime`-typed variable compiles to the same
+        #  C-level read as PyDateTime_GET_YEAR, so for a Timestamp outside
+        #  datetime.datetime's representable range this returns the placeholder
+        #  year, not the real one (GH#53125, GH#71371).
         dts.year = dt.year
 
     dts.month = PyDateTime_GET_MONTH(dt)

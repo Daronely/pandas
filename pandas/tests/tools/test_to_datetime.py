@@ -659,6 +659,38 @@ class TestToDatetime:
         expected = pd.to_datetime([d1, d2]).tz_convert(timezone(timedelta(minutes=-60)))
         tm.assert_index_equal(res, expected)
 
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "10000-03-05T12:00",  # leap year, placeholder year was 1972
+            "10001-03-05T12:00",  # non-leap year, placeholder year was 1970
+            "0001-01-01T00:00",  # year 1, at the datetime.datetime bound
+        ],
+    )
+    @pytest.mark.parametrize("tz", [UTC, timezone(-timedelta(hours=5))])
+    @pytest.mark.parametrize(
+        "constructor",
+        [
+            pd.to_datetime,
+            pd.DatetimeIndex,
+            pd.Series,
+            pd.array,
+            # covers the array_strptime caller of parse_pydatetime
+            lambda x: pd.to_datetime(x, format="mixed"),
+        ],
+    )
+    def test_to_datetime_timestamp_out_of_pydatetime_range_tzaware(
+        self, constructor, tz, value
+    ):
+        # GH#71371: a tz-aware Timestamp whose year is outside of
+        #  datetime.datetime's representable range stores the placeholder
+        #  year held in its C-level fields (1970/1972) instead of the real
+        #  year when converted to datetime64 storage.
+        ts = pd.Timestamp(np.datetime64(value, "us")).tz_localize(tz)
+        result = constructor([ts])
+        assert result[0] == ts
+        assert result[0].year == pd.Timestamp(np.datetime64(value, "us")).year
+
     def test_to_datetime_mixed_string_and_numeric(self):
         # GH#55780 np.array(vals) would incorrectly cast the number to str
         vals = ["2016-01-01", 0]

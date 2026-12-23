@@ -1011,12 +1011,15 @@ cdef int64_t parse_pydatetime(
         _TSObject _ts
         int64_t result
 
-    if val.tzinfo is not None:
+    if isinstance(val, _Timestamp):
+        # NB: _value is UTC-based for tz-aware and naive Timestamps alike, so
+        #  this handles both cases.  Going through pydatetime_to_dtstruct would
+        #  read the C-level year field, which holds a placeholder for Timestamps
+        #  outside datetime.datetime's representable range (GH#71371).
+        result = (<_Timestamp>val)._as_creso(creso, round_ok=True)._value
+    elif val.tzinfo is not None:
         _ts = convert_datetime_to_tsobject(val, None, nanos=0, reso=creso)
         result = _ts.value
     else:
-        if isinstance(val, _Timestamp):
-            result = (<_Timestamp>val)._as_creso(creso, round_ok=True)._value
-        else:
-            result = pydatetime_to_dt64(val, dts, reso=creso)
+        result = pydatetime_to_dt64(val, dts, reso=creso)
     return result
